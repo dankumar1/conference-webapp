@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Eolas Medical — Conference Prospect Extractor</title>
+  <style>
+    /* -----------------------------------------------------------------------
+       Base
+    ----------------------------------------------------------------------- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f4f8;
+      color: #2d3748;
+      min-height: 100vh;
+    }
+
+    /* -----------------------------------------------------------------------
+       Header
+    ----------------------------------------------------------------------- */
+    header {
+      background: #1a365d;
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    header .logo {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    header .logo span {
+      color: #63b3ed;
+    }
+
+    header .tagline {
+      font-size: 13px;
+      color: #90cdf4;
+      margin-left: auto;
+    }
+
+    /* -----------------------------------------------------------------------
+       Main container
+    ----------------------------------------------------------------------- */
+    main {
+      max-width: 960px;
+      margin: 40px auto;
+      padding: 0 20px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Upload card
+    ----------------------------------------------------------------------- */
+    .card {
+      background: white;
+      border-radius: 12px;
+      padding: 32px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.04);
+      margin-bottom: 24px;
+    }
+
+    .card h2 {
+      font-size: 18px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #1a365d;
+    }
+
+    .card p.subtitle {
+      font-size: 14px;
+      color: #718096;
+      margin-bottom: 24px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Drop zone
+    ----------------------------------------------------------------------- */
+    .drop-zone {
+      border: 2px dashed #bee3f8;
+      border-radius: 10px;
+      padding: 40px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color 0.2s, background 0.2s;
+      background: #ebf8ff;
+      position: relative;
+    }
+
+    .drop-zone:hover,
+    .drop-zone.dragover {
+      border-color: #4299e1;
+      background: #dbeafe;
+    }
+
+    .drop-zone.has-file {
+      border-color: #48bb78;
+      background: #f0fff4;
+    }
+
+    .drop-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+      width: 100%;
+      height: 100%;
+    }
+
+    .drop-zone .icon {
+      font-size: 36px;
+      margin-bottom: 10px;
+    }
+
+    .drop-zone .label {
+      font-size: 15px;
+      font-weight: 500;
+      color: #2b6cb0;
+    }
+
+    .drop-zone .hint {
+      font-size: 13px;
+      color: #718096;
+      margin-top: 4px;
+    }
+
+    .drop-zone .filename {
+      font-size: 14px;
+      font-weight: 600;
+      color: #276749;
+      margin-top: 8px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Controls row
+    ----------------------------------------------------------------------- */
+    .controls {
+      display: flex;
+      gap: 16px;
+      align-items: flex-end;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #4a5568;
+    }
+
+    .field select {
+      padding: 10px 14px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      color: #2d3748;
+      background: white;
+      cursor: pointer;
+      min-width: 200px;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23718096' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 12px center;
+      padding-right: 32px;
+    }
+
+    .field select:focus {
+      outline: none;
+      border-color: #4299e1;
+      box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.15);
+    }
+
+    .btn-primary {
+      padding: 10px 28px;
+      background: #2b6cb0;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: #2c5282;
+    }
+
+    .btn-primary:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-primary:disabled {
+      background: #a0aec0;
+      cursor: not-allowed;
+    }
+
+    /* -----------------------------------------------------------------------
+       Loading state
+    ----------------------------------------------------------------------- */
+    #loading {
+      display: none;
+      text-align: center;
+      padding: 48px 24px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid #bee3f8;
+      border-top-color: #2b6cb0;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    #loading p {
+      font-size: 15px;
+      color: #4a5568;
+    }
+
+    #loading .loading-detail {
+      font-size: 13px;
+      color: #718096;
+      margin-top: 6px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Error state
+    ----------------------------------------------------------------------- */
+    #error-box {
+      display: none;
+      background: #fff5f5;
+      border: 1.5px solid #fc8181;
+      border-radius: 10px;
+      padding: 16px 20px;
+      margin-top: 16px;
+      color: #c53030;
+      font-size: 14px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Results
+    ----------------------------------------------------------------------- */
+    #results { display: none; }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .results-header h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #1a365d;
+    }
+
+    .btn-download {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 20px;
+      background: #276749;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+
+    .btn-download:hover {
+      background: #22543d;
+    }
+
+    /* Stats row */
+    .stats {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .stat-card {
+      background: white;
+      border-radius: 10px;
+      padding: 16px 20px;
+      flex: 1;
+      min-width: 140px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+      text-align: center;
+    }
+
+    .stat-card .number {
+      font-size: 32px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .stat-card .label {
+      font-size: 12px;
+      color: #718096;
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .stat-card.high .number { color: #276749; }
+    .stat-card.medium .number { color: #c05621; }
+    .stat-card.total .number { color: #2b6cb0; }
+
+    /* Filter tabs */
+    .filter-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .tab-btn {
+      padding: 7px 18px;
+      border-radius: 20px;
+      border: 1.5px solid #e2e8f0;
+      background: white;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      color: #4a5568;
+      transition: all 0.15s;
+    }
+
+    .tab-btn.active {
+      background: #2b6cb0;
+      color: white;
+      border-color: #2b6cb0;
+    }
+
+    .tab-btn:hover:not(.active) {
+      border-color: #4299e1;
+      color: #2b6cb0;
+    }
+
+    /* Table */
+    .table-wrapper {
+      overflow-x: auto;
+      border-radius: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: white;
+      font-size: 14px;
+    }
+
+    thead {
+      background: #edf2f7;
+    }
+
+    th {
+      text-align: left;
+      padding: 12px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #4a5568;
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 12px 16px;
+      border-top: 1px solid #f7fafc;
+      vertical-align: top;
+    }
+
+    tr:hover td { background: #f7fafc; }
+
+    .name-cell {
+      font-weight: 600;
+      color: #1a365d;
+      white-space: nowrap;
+    }
+
+    .institution-cell {
+      color: #4a5568;
+    }
+
+    .role-cell {
+      color: #4a5568;
+      font-size: 13px;
+    }
+
+    .session-cell {
+      color: #718096;
+      font-size: 13px;
+      max-width: 200px;
+    }
+
+    .notes-cell {
+      color: #718096;
+      font-size: 12px;
+      font-style: italic;
+    }
+
+    /* ICP fit badges */
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-high {
+      background: #c6f6d5;
+      color: #22543d;
+    }
+
+    .badge-medium {
+      background: #feebc8;
+      color: #7b341e;
+    }
+
+    .badge-low {
+      background: #e2e8f0;
+      color: #4a5568;
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: #718096;
+      font-size: 14px;
+    }
+
+    /* -----------------------------------------------------------------------
+       Footer
+    ----------------------------------------------------------------------- */
+    footer {
+      text-align: center;
+      padding: 24px;
+      font-size: 12px;
+      color: #a0aec0;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo">Eolas <span>Medical</span></div>
+    <div class="tagline">Conference Prospect Extractor</div>
+  </header>
+
+  <main>
+
+    <!-- ── Upload card ──────────────────────────────────────────────────── -->
+    <div class="card" id="upload-card">
+      <h2>Upload a conference programme</h2>
+      <p class="subtitle">
+        Drop a PDF from BSAC, RCEM, UKCPA, or any medical conference.
+        Claude will extract the ICP-relevant speakers and return a
+        structured prospect list ready for outreach.
+      </p>
+
+      <div class="drop-zone" id="drop-zone">
+        <input type="file" id="file-input" accept=".pdf" />
+        <div class="icon" id="drop-icon">📄</div>
+        <div class="label" id="drop-label">Drop PDF here or click to browse</div>
+        <div class="hint" id="drop-hint">PDF only · max 20 MB</div>
+        <div class="filename" id="drop-filename" style="display:none;"></div>
+      </div>
+
+      <div class="controls">
+        <div class="field">
+          <label for="conference-select">Conference</label>
+          <select id="conference-select">
+            <option value="OTHER">Other / Unknown</option>
+            <option value="BSAC">BSAC — Antimicrobial Chemotherapy</option>
+            <option value="RCEM">RCEM — Emergency Medicine</option>
+            <option value="UKCPA">UKCPA — Clinical Pharmacy</option>
+            <option value="ACEP">ACEP — Emergency Physicians (US)</option>
+            <option value="SHEA">SHEA — Healthcare Epidemiology</option>
+          </select>
+        </div>
+
+        <button class="btn-primary" id="process-btn" disabled>
+          Extract Prospects
+        </button>
+      </div>
+
+      <!-- Error message -->
+      <div id="error-box"></div>
+    </div>
+
+    <!-- ── Loading state ────────────────────────────────────────────────── -->
+    <div class="card" id="loading">
+      <div class="spinner"></div>
+      <p>Extracting speakers from PDF…</p>
+      <p class="loading-detail">Claude is reading the programme — this usually takes 15–30 seconds</p>
+    </div>
+
+    <!-- ── Results ──────────────────────────────────────────────────────── -->
+    <div id="results">
+
+      <div class="results-header">
+        <h2 id="results-title">Prospect List</h2>
+        <a id="download-btn" class="btn-download" href="#" download>
+          ⬇ Download as Markdown
+        </a>
+      </div>
+
+      <!-- Stats -->
+      <div class="stats">
+        <div class="stat-card total">
+          <div class="number" id="stat-total">—</div>
+          <div class="label">Speakers found</div>
+        </div>
+        <div class="stat-card high">
+          <div class="number" id="stat-high">—</div>
+          <div class="label">High ICP fit</div>
+        </div>
+        <div class="stat-card medium">
+          <div class="number" id="stat-medium">—</div>
+          <div class="label">Medium ICP fit</div>
+        </div>
+      </div>
+
+      <!-- Filter tabs -->
+      <div class="filter-tabs">
+        <button class="tab-btn active" data-filter="all">All</button>
+        <button class="tab-btn" data-filter="high">High fit only</button>
+        <button class="tab-btn" data-filter="medium">Medium fit only</button>
+      </div>
+
+      <!-- Table -->
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Institution</th>
+              <th>Role</th>
+              <th>Session</th>
+              <th>ICP Fit</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+
+    </div>
+
+  </main>
+
+  <footer>
+    Eolas Medical — internal tool · verify all contacts before outreach
+  </footer>
+
+  <script>
+    // -------------------------------------------------------------------------
+    // State
+    // -------------------------------------------------------------------------
+    let allSpeakers = [];
+    let currentFilter = 'all';
+    let downloadFilename = '';
+
+    // -------------------------------------------------------------------------
+    // DOM refs
+    // -------------------------------------------------------------------------
+    const dropZone       = document.getElementById('drop-zone');
+    const fileInput      = document.getElementById('file-input');
+    const dropIcon       = document.getElementById('drop-icon');
+    const dropLabel      = document.getElementById('drop-label');
+    const dropHint       = document.getElementById('drop-hint');
+    const dropFilename   = document.getElementById('drop-filename');
+    const processBtn     = document.getElementById('process-btn');
+    const confSelect     = document.getElementById('conference-select');
+    const errorBox       = document.getElementById('error-box');
+    const loadingCard    = document.getElementById('loading');
+    const resultsSection = document.getElementById('results');
+    const tbody          = document.getElementById('results-tbody');
+    const downloadBtn    = document.getElementById('download-btn');
+    const resultsTitle   = document.getElementById('results-title');
+    const statTotal      = document.getElementById('stat-total');
+    const statHigh       = document.getElementById('stat-high');
+    const statMedium     = document.getElementById('stat-medium');
+    const tabBtns        = document.querySelectorAll('.tab-btn');
+
+    // -------------------------------------------------------------------------
+    // File selection
+    // -------------------------------------------------------------------------
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      if (file) handleFileSelected(file);
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+
+    dropZone.addEventListener('dragleave', () => {
+      dropZone.classList.remove('dragover');
+    });
+
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+      const file = e.dataTransfer.files[0];
+      if (file) {
+        fileInput.files = e.dataTransfer.files;
+        handleFileSelected(file);
+      }
+    });
+
+    function handleFileSelected(file) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) {
+        showError('Please select a PDF file.');
+        return;
+      }
+      dropZone.classList.add('has-file');
+      dropIcon.textContent = '✅';
+      dropLabel.textContent = 'File ready';
+      dropHint.style.display = 'none';
+      dropFilename.style.display = 'block';
+      dropFilename.textContent = file.name;
+      processBtn.disabled = false;
+      hideError();
+    }
+
+    // -------------------------------------------------------------------------
+    // Process button
+    // -------------------------------------------------------------------------
+    processBtn.addEventListener('click', async () => {
+      const file = fileInput.files[0];
+      if (!file) { showError('Please select a PDF first.'); return; }
+
+      // Show loading
+      loadingCard.style.display = 'block';
+      resultsSection.style.display = 'none';
+      processBtn.disabled = true;
+      hideError();
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('conference', confSelect.value);
+
+        const response = await fetch('/api/process', {
+          method: 'POST',
+          body: formData,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || `Server error (${response.status})`);
+        }
+
+        // Populate results
+        allSpeakers = data.speakers || [];
+        downloadFilename = data.download_filename || '';
+
+        statTotal.textContent  = data.total_extracted;
+        statHigh.textContent   = allSpeakers.filter(s => s.icp_fit === 'high').length;
+        statMedium.textContent = allSpeakers.filter(s => s.icp_fit === 'medium').length;
+
+        resultsTitle.textContent =
+          `${data.conference} — ${allSpeakers.length} ICP-relevant prospects`;
+
+        // Download link
+        if (downloadFilename) {
+          downloadBtn.href = `/api/download/${encodeURIComponent(downloadFilename)}`;
+          downloadBtn.download = downloadFilename;
+        }
+
+        renderTable('all');
+        setActiveTab('all');
+
+        loadingCard.style.display = 'none';
+        resultsSection.style.display = 'block';
+
+      } catch (err) {
+        loadingCard.style.display = 'none';
+        processBtn.disabled = false;
+        showError(err.message);
+      }
+    });
+
+    // -------------------------------------------------------------------------
+    // Filter tabs
+    // -------------------------------------------------------------------------
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const filter = btn.dataset.filter;
+        setActiveTab(filter);
+        renderTable(filter);
+      });
+    });
+
+    function setActiveTab(filter) {
+      currentFilter = filter;
+      tabBtns.forEach(b => b.classList.toggle('active', b.dataset.filter === filter));
+    }
+
+    // -------------------------------------------------------------------------
+    // Table rendering
+    // -------------------------------------------------------------------------
+    function renderTable(filter) {
+      const speakers = filter === 'all'
+        ? allSpeakers
+        : allSpeakers.filter(s => s.icp_fit === filter);
+
+      if (speakers.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty-state">
+          No speakers match this filter.
+        </td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = speakers.map(s => `
+        <tr>
+          <td class="name-cell">${esc(s.name || '—')}</td>
+          <td class="institution-cell">${esc(s.institution || '—')}</td>
+          <td class="role-cell">${esc(s.role || '—')}</td>
+          <td class="session-cell">${esc(s.session_title || '—')}</td>
+          <td>${badgeHtml(s.icp_fit)}</td>
+          <td class="notes-cell">${esc(s.notes || '—')}</td>
+        </tr>
+      `).join('');
+    }
+
+    function badgeHtml(fit) {
+      const cls = fit === 'high'   ? 'badge-high'
+                : fit === 'medium' ? 'badge-medium'
+                :                    'badge-low';
+      const label = fit ? fit.charAt(0).toUpperCase() + fit.slice(1) : '—';
+      return `<span class="badge ${cls}">${label}</span>`;
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // -------------------------------------------------------------------------
+    // Error helpers
+    // -------------------------------------------------------------------------
+    function showError(msg) {
+      errorBox.textContent = '⚠ ' + msg;
+      errorBox.style.display = 'block';
+    }
+
+    function hideError() {
+      errorBox.style.display = 'none';
+      errorBox.textContent = '';
+    }
+  </script>
+
+</body>
+</html>

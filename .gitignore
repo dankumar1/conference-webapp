@@ -1,0 +1,24 @@
+# Secrets — never commit these
+.env
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+.venv/
+venv/
+
+# Uploaded PDFs and generated output — these are data, not code
+backend/uploads/
+backend/output/
+backend/logs/
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
